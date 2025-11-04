@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using ProductCatalogAPI.Data;
 using ProductCatalogAPI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,9 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container
 builder.Services.AddControllers();
 
-// Registrar servicios como Singleton para mantener datos en memoria durante toda la ejecución
-builder.Services.AddSingleton<IProductService, InMemoryProductService>();
-builder.Services.AddSingleton<ICartService, InMemoryCartService>();
+// Configurar Entity Framework Core con InMemoryDatabase
+builder.Services.AddDbContext<ProductCatalogContext>(options =>
+    options.UseInMemoryDatabase("ProductCatalogDb"));
+
+// Registrar servicios como Scoped (mejor práctica con EF Core)
+builder.Services.AddScoped<IProductService, InMemoryProductService>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -45,6 +50,13 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Asegurar que la base de datos esté inicializada con los datos de semilla
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<ProductCatalogContext>();
+    context.Database.EnsureCreated();
+}
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
